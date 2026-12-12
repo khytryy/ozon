@@ -7,7 +7,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/Shopify/go-lua"
 	"github.com/khytryy/ozon/internal/build"
@@ -179,8 +178,6 @@ func createOzonLib(state *lua.State) {
 							spinner.Pause()
 							spinner.Message(src)
 							spinner.Unpause()
-
-							time.Sleep(1 * time.Second)
 
 							ext := filepath.Ext(src)
 

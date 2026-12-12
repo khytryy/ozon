@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Shopify/go-lua"
+	"github.com/fatih/color"
 	"github.com/khytryy/ozon/internal/build"
 	"github.com/spf13/cobra"
 	"github.com/theckman/yacspin"
@@ -76,9 +77,9 @@ var buildCmd = &cobra.Command{
 				fmt.Printf("ozon: error executing step %s: %v\n", step.Name, err)
 				os.Exit(1)
 			}
-
-			fmt.Print("\r")
 		}
+
+		fmt.Printf("ozon: %s\n", color.HiGreenString("build finished"))
 	},
 }
 
