@@ -8,7 +8,7 @@ import (
 
 var rootCmd = &cobra.Command{
 	Use:   "ozon",
-	Short: "C/C++ build system",
+	Short: "Build C with Lua scripts",
 }
 
 func Execute() {
