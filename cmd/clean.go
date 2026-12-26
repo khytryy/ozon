@@ -1,8 +1,10 @@
 package cmd
 
 import (
+	"errors"
+	"fmt"
+	"io/fs"
 	"os"
-	"path/filepath"
 
 	"github.com/spf13/cobra"
 )
@@ -10,20 +12,26 @@ import (
 var cleanCmd = &cobra.Command{
 	Use:   "clean",
 	Short: "Clean the project",
-	Args:  cobra.ExactArgs(1),
+	Args:  cobra.NoArgs,
 
-	RunE: func(cmd *cobra.Command, args []string) error {
-		err := os.RemoveAll(filepath.Join(args[0], ".ozon"))
+	Run: func(cmd *cobra.Command, args []string) {
+		err := os.RemoveAll(".ozon")
 		if err != nil {
-			return err
+			fmt.Printf("ozon: error deleting .ozon: %v\n", err)
+			os.Exit(1)
 		}
 
-		err = os.RemoveAll(filepath.Join(args[0], "build"))
+		err = os.RemoveAll("build")
 		if err != nil {
-			return err
+			fmt.Printf("ozon: error deleting build: %v\n", err)
+			os.Exit(1)
 		}
 
-		return nil
+		err = os.Remove("compile_commands.json")
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			fmt.Printf("ozon: error deleting compile_commands.json: %v\n", err)
+			os.Exit(1)
+		}
 	},
 }
 

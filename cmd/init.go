@@ -9,19 +9,19 @@ import (
 )
 
 var initCmd = &cobra.Command{
-	Use:   "init <folder> [name]",
+	Use:   "init [name]",
 	Short: "Create an empty ozon project",
-	Args:  cobra.RangeArgs(1, 2),
+	Args:  cobra.RangeArgs(0, 1),
 
 	RunE: func(cmd *cobra.Command, args []string) error {
 		var name string
-		if len(args) != 2 {
+		if len(args) != 1 {
 			name = "foo"
 		} else {
-			name = args[1]
+			name = args[0]
 		}
 
-		err := os.MkdirAll(filepath.Join(args[0], "src"), 0777)
+		err := os.MkdirAll("src", 0777)
 		if err != nil {
 			return err
 		}
@@ -34,34 +34,32 @@ int main() {
 }
 
 `
-		err = os.WriteFile(filepath.Join(args[0], "src", "main.c"), []byte(main), 0644)
+		err = os.WriteFile(filepath.Join("src", "main.c"), []byte(main), 0644)
 		if err != nil {
 			return err
 		}
 
-		err = os.MkdirAll(filepath.Join(args[0], "include"), 0777)
+		err = os.MkdirAll("include", 0777)
 		if err != nil {
 			return err
 		}
 
-		ozonBuild := `local executable = ozon.executable(
-    {
-        name      = "%s",
-        sources   = ozon.add_source_dir("src"),
-        includes  = { "include" }
-    }
-)
+		ozonBuild := `local executable = ozon.executable{
+    name      = "%s",
+    sources   = ozon.add_source_dir("src"),
+    includes  = { "include" }
+}
 
 ozon.add_step(executable)
 `
 		formatted := fmt.Sprintf(ozonBuild, name)
-		err = os.WriteFile(filepath.Join(args[0], "ozon_build.lua"), []byte(formatted), 0644)
+		err = os.WriteFile("ozon_build.lua", []byte(formatted), 0644)
 		if err != nil {
 			return err
 		}
 
-		gitIgnore := ".ozon/\nbuild\n"
-		err = os.WriteFile(filepath.Join(args[0], ".gitignore"), []byte(gitIgnore), 0644)
+		gitIgnore := ".ozon/\nbuild\n.cache/\n"
+		err = os.WriteFile(".gitignore", []byte(gitIgnore), 0644)
 		if err != nil {
 			return err
 		}

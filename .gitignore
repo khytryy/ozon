@@ -1,3 +1,4 @@
 ozon
-test/
-.vscode/
+build
+test
+.vscode

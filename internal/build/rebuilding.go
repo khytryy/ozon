@@ -1,7 +1,10 @@
 package build
 
 import (
+	"bytes"
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -9,74 +12,126 @@ import (
 	"strings"
 )
 
-func CleanRel(path, root string) string {
-	cleanRoot := filepath.Clean(root)
-	cleanPath := filepath.Clean(path)
-	rel, err := filepath.Rel(cleanRoot, cleanPath)
-	if err != nil {
-		return cleanPath
-	}
-	return rel
+var ErrEscapesRoot = errors.New("path escapes root directory")
+
+func cacheDir() string {
+	return ".ozon"
 }
 
-func NeedsRebuilding(dir string, fpath string) (bool, error) {
-	// All timestamps get stored like:
-	// 	src/main.c -> .ozon/src/main.c.tmp
-	// And they contain the 64-bit unix timestamp in nanoseconds
+func CleanRel(path, root string) (string, error) {
+	absRoot, err := filepath.Abs(root)
+	if err != nil {
+		return "", err
+	}
 
-	// Read the timestamp
-	rel, err := filepath.Rel(dir, fpath)
+	var absPath string
+	if filepath.IsAbs(path) {
+		absPath = filepath.Clean(path)
+	} else {
+		absPath = filepath.Clean(filepath.Join(absRoot, path))
+	}
+
+	rel, err := filepath.Rel(absRoot, absPath)
+	if err != nil {
+		return "", err
+	}
+
+	if rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", fmt.Errorf("%w: %q outside %q", ErrEscapesRoot, path, root)
+	}
+
+	return rel, nil
+}
+
+func timestampCachePath(rel string) string {
+	return filepath.Join(cacheDir(), rel+".tmp")
+}
+
+func argsHashCachePath(key string) string {
+	if key == "" {
+		return filepath.Join(cacheDir(), "cargs.hash")
+	}
+
+	keyHash := sha256.Sum256([]byte(key))
+	return filepath.Join(cacheDir(), fmt.Sprintf("cargs.%x.hash", keyHash))
+}
+
+func NeedsRebuilding(fpath string) (bool, error) {
+	rel, err := CleanRel(fpath, ".")
 	if err != nil {
 		return false, err
 	}
 
-	b, err := os.ReadFile(filepath.Join(".ozon", rel+".tmp"))
+	srcPath := rel
+	info, err := os.Stat(srcPath)
+	if err != nil {
+		return false, err
+	}
+
+	b, err := os.ReadFile(timestampCachePath(rel))
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			return true, nil
 		}
-
 		return false, err
 	}
 
-	str := strings.TrimSpace(string(b)) // Just in case...
-	i, err := strconv.ParseInt(str, 10, 64)
-
+	savedNS, err := strconv.ParseInt(strings.TrimSpace(string(b)), 10, 64)
 	if err != nil {
 		return true, nil
 	}
 
-	// Read the file's timestamp
-	info, err := os.Stat(fpath)
-	if err != nil {
-		return false, err
-	}
-
-	if info.ModTime().UnixNano() != i {
-		return true, nil
-	}
-
-	return false, nil
+	return info.ModTime().UnixNano() != savedNS, nil
 }
 
-func SaveTimestamp(dir string, fpath string) error {
-	srcPath := filepath.Join(dir, fpath)
+func SaveTimestamp(fpath string) error {
+	rel, err := CleanRel(fpath, ".")
+	if err != nil {
+		return err
+	}
+
+	srcPath := rel
 	info, err := os.Stat(srcPath)
 	if err != nil {
 		return err
 	}
 
-	rel := filepath.Clean(fpath)
-	if strings.HasPrefix(rel, filepath.Clean(dir)+string(filepath.Separator)) {
-		rel = CleanRel(rel, dir)
-	}
-
-	str := strconv.FormatInt(info.ModTime().UnixNano(), 10)
-	tmpPath := filepath.Join(dir, ".ozon", rel+".tmp")
-
+	tmpPath := timestampCachePath(rel)
 	if err := os.MkdirAll(filepath.Dir(tmpPath), 0755); err != nil {
 		return err
 	}
 
-	return os.WriteFile(tmpPath, []byte(str), 0644)
+	content := []byte(strconv.FormatInt(info.ModTime().UnixNano(), 10))
+	return os.WriteFile(tmpPath, content, 0644)
+}
+
+func HashArgs(args string) error {
+	return HashArgsFor("", args)
+}
+
+func HashArgsFor(key, args string) error {
+	err := os.MkdirAll(cacheDir(), 0755)
+	if err != nil {
+		return err
+	}
+
+	sum := sha256.Sum256([]byte(args))
+	return os.WriteFile(argsHashCachePath(key), sum[:], 0644)
+}
+
+func ArgsNeedsRecompiling(args string) (bool, error) {
+	return ArgsNeedsRecompilingFor("", args)
+}
+
+func ArgsNeedsRecompilingFor(key, args string) (bool, error) {
+	b, err := os.ReadFile(argsHashCachePath(key))
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return true, nil
+		}
+		return false, err
+	}
+
+	sum := sha256.Sum256([]byte(args))
+	return !bytes.Equal(b, sum[:]), nil
 }

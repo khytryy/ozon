@@ -1,275 +1,114 @@
 package cmd
 
 import (
-	"fmt"
-	"io/fs"
-	"os"
-	"os/exec"
-	"path/filepath"
-	"strings"
+	"runtime"
+	"sync"
 
 	"github.com/Shopify/go-lua"
 	"github.com/khytryy/ozon/internal/build"
+	"github.com/khytryy/ozon/internal/ozon"
 )
 
-func createOzonLib(state *lua.State) {
+func createOzonLib(state *lua.State, luaLock *sync.Mutex, extraArgs []string, exportCompileCommands *bool, compileCommands *build.CompileCommands, ccLock *sync.Mutex) {
+	parsed := ozon.ParseExtraArgs(extraArgs)
+
+	// A counter that gets incremented every time a Lua step is created and
+	// used as a key to store the function in Lua's registry
+	luaStepCounter := 3
+
 	lua.NewLibrary(state, []lua.RegistryFunction{
 		{
-			Name: "add_source_dir",
-			Function: func(state *lua.State) int {
-				folder := lua.CheckString(state, 1)
-				var sources []string
-
-				err := filepath.WalkDir(filepath.Join(dir, folder), func(path string, d fs.DirEntry, err error) error {
-					if err != nil {
-						return err
-					}
-
-					if !d.IsDir() && filepath.Ext(path) == ".c" {
-						sources = append(sources, build.CleanRel(path, dir))
-					}
-
-					return nil
-				})
-
-				if err != nil {
-					fmt.Printf("ozon: error: WalkDir: %v\n", err)
-					os.Exit(1)
-				}
-
-				state.CreateTable(len(sources), 0)
-				for i, src := range sources {
-					state.PushString(src)
-					state.RawSetInt(-2, i+1)
-				}
-				return 1
-			},
+			Name:     "add_source_dir",
+			Function: ozon.AddSourceDir,
 		},
 		{
 			Name: "compile",
 			Function: func(state *lua.State) int {
-				execInfo := build.LuaToExecInfo(state)
-
-				optimize := build.OptimizeDebug
-				if execInfo.Opt != nil {
-					optimize = *execInfo.Opt
-				}
-
-				step := build.Step{
-					Name: execInfo.Name,
-					Runner: func() error {
-						spinner.Suffix(fmt.Sprintf(" running step %s", execInfo.Name))
-						spinner.Start()
-
-						defer spinner.StopFail()
-
-						var rebuildSources []string
-
-						for _, src := range execInfo.Sources {
-							ok, err := build.NeedsRebuilding(dir, src)
-							if err != nil {
-								return err
-							}
-
-							if ok {
-								rebuildSources = append(rebuildSources, src)
-							}
-						}
-
-						var includeFlags []string
-						for _, inc := range execInfo.Includes {
-							includeFlags = append(includeFlags, "-I"+filepath.Join(dir, inc))
-						}
-
-						for _, src := range rebuildSources {
-							spinner.Pause()
-							spinner.Message(src + "\n")
-							spinner.Unpause()
-
-							ext := filepath.Ext(src)
-
-							srcPath := filepath.Join(dir, src)
-							objPath := filepath.Join(dir, "build", strings.TrimSuffix(src, ext)+".o")
-
-							err := os.MkdirAll(filepath.Dir(objPath), 0755)
-							if err != nil {
-								return err
-							}
-
-							cmd := []string{"-c", srcPath, "-o", objPath}
-							cmd = append(cmd, includeFlags...)
-
-							switch optimize {
-							case build.OptimizeDebug:
-								cmd = append(cmd, "-O0", "-g")
-							case build.OptimizeReleaseFast:
-								cmd = append(cmd, "-O2", "-DNDEBUG")
-							case build.OptimizeReleaseSmall:
-								cmd = append(cmd, "-Os", "-DNDEBUG")
-							default:
-								return fmt.Errorf("unknown optimization flag")
-							}
-
-							ccCmd := exec.Command("cc", cmd...)
-
-							out, err := ccCmd.CombinedOutput()
-
-							if len(out) != 0 {
-								fmt.Println()
-								fmt.Println(string(out))
-							}
-
-							if err != nil {
-								return err
-							}
-
-							err = build.SaveTimestamp(dir, src)
-							if err != nil {
-								return err
-							}
-						}
-
-						spinner.Stop()
-						return nil
-					},
-				}
-
-				state.PushUserData(step)
-				return 1
+				return ozon.Compile(state, exportCompileCommands, compileCommands, ccLock)
 			},
 		},
 		{
 			Name: "executable",
 			Function: func(state *lua.State) int {
-				execInfo := build.LuaToExecInfo(state)
-
-				optimize := build.OptimizeDebug
-				if execInfo.Opt != nil {
-					optimize = *execInfo.Opt
-				}
-
-				step := build.Step{
-					Name: execInfo.Name,
-					Runner: func() error {
-						spinner.Suffix(fmt.Sprintf(" running step %s", execInfo.Name))
-						spinner.Start()
-
-						defer spinner.StopFail()
-
-						var rebuildSources []string
-
-						for _, src := range execInfo.Sources {
-							ok, err := build.NeedsRebuilding(dir, src)
-							if err != nil {
-								return err
-							}
-
-							if ok {
-								rebuildSources = append(rebuildSources, src)
-							}
-						}
-
-						var includeFlags []string
-						for _, inc := range execInfo.Includes {
-							includeFlags = append(includeFlags, "-I"+filepath.Join(dir, inc))
-						}
-
-						for _, src := range rebuildSources {
-							spinner.Pause()
-							spinner.Message(src)
-							spinner.Unpause()
-
-							ext := filepath.Ext(src)
-
-							srcPath := filepath.Join(dir, src)
-							objPath := filepath.Join(dir, "build", strings.TrimSuffix(src, ext)+".o")
-
-							err := os.MkdirAll(filepath.Dir(objPath), 0755)
-							if err != nil {
-								return err
-							}
-
-							cmd := []string{"-c", srcPath, "-o", objPath}
-							cmd = append(cmd, includeFlags...)
-
-							switch optimize {
-							case build.OptimizeDebug:
-								cmd = append(cmd, "-O0", "-g")
-							case build.OptimizeReleaseFast:
-								cmd = append(cmd, "-O2", "-DNDEBUG")
-							case build.OptimizeReleaseSmall:
-								cmd = append(cmd, "-Os", "-DNDEBUG")
-							default:
-								return fmt.Errorf("unknown optimization flag")
-							}
-
-							ccCmd := exec.Command("cc", cmd...)
-
-							out, err := ccCmd.CombinedOutput()
-
-							if len(out) != 0 {
-								fmt.Println()
-								fmt.Println(string(out))
-							}
-
-							if err != nil {
-								return err
-							}
-
-							err = build.SaveTimestamp(dir, src)
-							if err != nil {
-								return err
-							}
-						}
-
-						cmd := []string{}
-
-						for _, src := range rebuildSources {
-							ext := filepath.Ext(src)
-							objPath := filepath.Join(dir, "build", strings.TrimSuffix(src, ext)+".o")
-
-							cmd = append(cmd, objPath)
-						}
-
-						cmd = append(cmd, "-o")
-						cmd = append(cmd, filepath.Join(dir, "build", execInfo.Name))
-
-						linkCmd := exec.Command("cc", cmd...)
-						out, err := linkCmd.CombinedOutput()
-
-						if len(out) != 0 {
-							fmt.Println(string(out))
-						}
-
-						if err != nil {
-							return err
-						}
-
-						spinner.Stop()
-
-						return nil
-					},
-				}
-
-				state.PushUserData(step)
-				return 1
+				return ozon.Executable(state, exportCompileCommands, compileCommands, ccLock)
 			},
+		},
+		{
+			Name: "library",
+			Function: func(state *lua.State) int {
+				return ozon.Library(state, exportCompileCommands, compileCommands, ccLock)
+			},
+		},
+		{
+			Name:     "fetch_git",
+			Function: ozon.FetchGit,
+		},
+		{
+			Name:     "cmake",
+			Function: ozon.CMake,
 		},
 		{
 			Name: "add_step",
 			Function: func(state *lua.State) int {
-				stepOp := state.ToUserData(1)
-
-				step, ok := (stepOp.(build.Step))
-				if !ok {
-					lua.Errorf(state, "expected a step")
-				}
-
-				graph.Steps = append(graph.Steps, step)
-				return 0
+				return ozon.AddStep(state, &graph)
+			},
+		},
+		{
+			Name:     "add_step_dependency",
+			Function: ozon.AddStepDependency,
+		},
+		{
+			// Takes in a name and a default value, returns default if the flag wasn't found
+			Name: "flag",
+			Function: func(state *lua.State) int {
+				return ozon.Flag(state, parsed)
+			},
+		},
+		{
+			// Returns the value of the option or a second arg as a default. Returns nil if not found
+			Name: "option",
+			Function: func(state *lua.State) int {
+				return ozon.Option(state, parsed)
+			},
+		},
+		{
+			Name:     "is_unix",
+			Function: ozon.IsUnix,
+		},
+		{
+			Name: "export_compile_commands",
+			Function: func(state *lua.State) int {
+				return ozon.ExportCompileCommands(state, exportCompileCommands)
+			},
+		},
+		{
+			Name: "lua",
+			Function: func(state *lua.State) int {
+				return ozon.Lua(state, luaStepCounter, luaLock)
 			},
 		},
 	})
 
+	// Push the enums
+	state.PushInteger(int(build.OptimizeDebug))
+	state.SetField(-2, "Debug")
+
+	state.PushInteger(int(build.OptimizeReleaseFast))
+	state.SetField(-2, "ReleaseFast")
+
+	state.PushInteger(int(build.OptimizeReleaseSmall))
+	state.SetField(-2, "ReleaseSmall")
+
+	state.PushInteger(int(build.LinkageDynamic))
+	state.SetField(-2, "Dynamic")
+
+	state.PushInteger(int(build.LinkageStatic))
+	state.SetField(-2, "Static")
+
+	// Push the GOOS var
+	state.PushString(runtime.GOOS)
+	state.SetField(-2, "os")
+
+	// Make ozon global
 	state.SetGlobal("ozon")
 }
