@@ -71,15 +71,10 @@ type ExecInfo struct {
 	compileBase
 }
 
-type GitTag struct {
-	Tag    string
-	Commit string
-}
-
 type FetchGitInfo struct {
 	stepBase
 	Repo    string
-	Tag     GitTag
+	Commit  string
 	Shallow bool
 }
 

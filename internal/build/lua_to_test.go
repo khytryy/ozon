@@ -59,7 +59,7 @@ cfg = {
 
 func TestLuaToFetchAndCMakeInfo(t *testing.T) {
 	state, cleanup := luaStateWithGlobal(t, `
-fetch = {name="deps", serialize=false, repo="https://example.com/acme/widget.git", tag="v1", shallow=true}
+fetch = {name="deps", serialize=false, repo="https://example.com/acme/widget.git", commit="a1b2c3d4", shallow=true}
 `, "fetch")
 	fetch := LuaToFetchGitInfo(state)
 	cleanup()
@@ -67,8 +67,8 @@ fetch = {name="deps", serialize=false, repo="https://example.com/acme/widget.git
 	if fetch.Name != "deps" || fetch.Repo != "https://example.com/acme/widget.git" {
 		t.Fatalf("unexpected fetch info: %+v", fetch)
 	}
-	if fetch.Tag.Tag != "v1" || !fetch.Shallow {
-		t.Fatalf("unexpected tag/shallow: %+v", fetch)
+	if fetch.Commit != "a1b2c3d4" || !fetch.Shallow {
+		t.Fatalf("unexpected commit/shallow: %+v", fetch)
 	}
 
 	state, cleanup = luaStateWithGlobal(t, `

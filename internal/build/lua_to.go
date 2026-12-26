@@ -181,24 +181,10 @@ func LuaToFetchGitInfo(state *lua.State) FetchGitInfo {
 	repo := lua.CheckString(state, -1)
 	state.Pop(1)
 
-	// Optional Git tag
-	state.Field(1, "tag")
-	typ := state.TypeOf(-1)
-
-	var tag string
 	var commit string
-	switch typ {
-	case lua.TypeString:
-		tag, _ = state.ToString(-1)
-	case lua.TypeNumber:
-		i, _ := state.ToInteger(-1)
-		commit = strconv.Itoa(i)
-	}
-	state.Pop(1)
-
-	// Optional commit hash. Numeric values remain accepted for Lua compatibility.
+	// Optional commit hash
 	state.Field(1, "commit")
-	typ = state.TypeOf(-1)
+	typ := state.TypeOf(-1)
 
 	switch typ {
 	case lua.TypeNumber:
@@ -222,10 +208,7 @@ func LuaToFetchGitInfo(state *lua.State) FetchGitInfo {
 		stepBase: step,
 		Repo:     repo,
 		Shallow:  shallow,
-		Tag: GitTag{
-			Tag:    tag,
-			Commit: commit,
-		},
+		Commit:   commit,
 	}
 }
 

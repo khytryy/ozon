@@ -52,7 +52,7 @@ func FetchGit(state *lua.State) int {
 		Name: fetchInfo.Name,
 		Runner: func(progress *mpb.Progress) error {
 			repo := fetchInfo.Repo
-			tag, commit := fetchInfo.Tag.Tag, fetchInfo.Tag.Commit
+			commit := fetchInfo.Commit
 
 			spinner := progress.AddSpinner(-1,
 				mpb.BarRemoveOnComplete(),
@@ -64,12 +64,7 @@ func FetchGit(state *lua.State) int {
 			defer spinner.SetTotal(-1, true)
 
 			// Validate before touching the disk or network
-			switch {
-			case tag != "" && commit != "":
-				return errors.New("set either a tag or a commit hash")
-			case strings.HasPrefix(tag, "-"):
-				return fmt.Errorf("invalid tag %q", tag)
-			case commit != "" && !regexp.MustCompile(`^[0-9a-fA-F]{4,64}$`).MatchString(commit):
+			if commit != "" && !regexp.MustCompile(`^[0-9a-fA-F]{4,64}$`).MatchString(commit) {
 				return fmt.Errorf("invalid commit hash %q", commit)
 			}
 
@@ -86,15 +81,6 @@ func FetchGit(state *lua.State) int {
 			// Each case is just a list of git commands
 			var cmds [][]string
 			switch {
-			case tag != "" && fetchInfo.Shallow:
-				cmds = [][]string{
-					{"clone", "--depth", "1", "--branch", tag, "--", repo, dir},
-				}
-			case tag != "":
-				cmds = [][]string{
-					{"clone", "--", repo, dir},
-					{"-C", dir, "checkout", "--detach", "refs/tags/" + tag},
-				}
 			case commit != "" && fetchInfo.Shallow:
 				// Needs the full 40-character hash on some servers.
 				cmds = [][]string{
