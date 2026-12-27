@@ -80,12 +80,12 @@ local step = ozon.cmake{
 _Fields marked with * are mandatory_
 Takes in a table with the following fields:
 
-    - `name`*: Name of the step, string
-    - `serialize`: If the step should run serialized, bool, defaults to false
-    - `project`*: CMake project name, string
-    - `optimize`: [optimization](#optimization), defaults to `ozon.Debug`
-    - `args`*: CMake build arguments, string table
-    - `install`: Should run `cmake --install` after building, bool, defaults to false
+- `name`*: Name of the step, string
+- `serialize`: If the step should run serialized, bool, defaults to false
+- `project`*: CMake project name, string
+- `optimize`: [optimization](#optimization), defaults to `ozon.Debug`
+- `args`*: CMake build arguments, string table
+- `install`: Should run `cmake --install` after building, bool, defaults to false
 
 and returns a step that configures, builds and optionally installs the CMake project specified.
 
@@ -109,15 +109,15 @@ local step = ozon.compile{
 _Fields marked with * are mandatory_
 Takes in a table with the following fields:
 
-    - `name`*: Name of the step, string
-    - `serialize`: If the step should run serialized, bool, defaults to false
-    - `sources`*: Source files, string table
-    - `includes`: Include folders, string table
-    - `optimize`: [optimization](#optimization), defaults to `ozon.Debug`
-    - `toolchain`: Toolchain to use (for example `x86_64-elf-gcc`), string, defaults to "cc"
-    - `libs`: Libraries to link, string table
-    - `lib_includes`: Directories where the compiler can find the libraries, string table
-    - `raw_flags`: Raw flags for the compiler, string table
+- `name`*: Name of the step, string
+- `serialize`: If the step should run serialized, bool, defaults to false
+- `sources`*: Source files, string table
+- `includes`: Include folders, string table
+- `optimize`: [optimization](#optimization), defaults to `ozon.Debug`
+- `toolchain`: Toolchain to use (for example `x86_64-elf-gcc`), string, defaults to "cc"
+- `libs`: Libraries to link, string table
+- `lib_includes`: Directories where the compiler can find the libraries, string table
+- `raw_flags`: Raw flags for the compiler, string table
 
 and returns a step that compiles all of the sources into object files.
 
@@ -141,15 +141,15 @@ local step = ozon.executable{
 _Fields marked with * are mandatory_
 Takes in a table with the following fields:
 
-    - `name`*: Name of the step, string
-    - `serialize`: If the step should run serialized, bool, defaults to false
-    - `sources`*: Source files, string table
-    - `includes`: Include folders, string table
-    - `optimize`: [optimization](#optimization), defaults to `ozon.Debug`
-    - `toolchain`: Toolchain to use (for example `x86_64-elf-gcc`), string, defaults to "cc"
-    - `libs`: Libraries to link, string table
-    - `lib_includes`: Directories where the compiler can find the libraries, string table
-    - `raw_flags`: Raw flags for the compiler, string table
+- `name`*: Name of the step, string
+- `serialize`: If the step should run serialized, bool, defaults to false
+- `sources`*: Source files, string table
+- `includes`: Include folders, string table
+- `optimize`: [optimization](#optimization), defaults to `ozon.Debug`
+- `toolchain`: Toolchain to use (for example `x86_64-elf-gcc`), string, defaults to "cc"
+- `libs`: Libraries to link, string table
+- `lib_includes`: Directories where the compiler can find the libraries, string table
+- `raw_flags`: Raw flags for the compiler, string table
 
 and returns a step that compiles all of the sources into object files and then links everything into an executable with the step's name under `build/`.
 
@@ -178,11 +178,11 @@ local step = ozon.fetch_git{
 _Fields marked with * are mandatory_
 Takes in a table with the following fields:
 
-    - `name`*: Name of the step, string
-    - `serialize`: If the step should run serialized, bool, defaults to false
-    - `repo`*: Repo link, string
-    - `commit`: Commit hash, string
-    - `shallow`: Basically `--depth 1`, bool, defaults to false
+- `name`*: Name of the step, string
+- `serialize`: If the step should run serialized, bool, defaults to false
+- `repo`*: Repo link, string
+- `commit`: Commit hash, string
+- `shallow`: Basically `--depth 1`, bool, defaults to false
 
 and returns a step that git clones the specified repo into a directory which name is the repo's name. Commit hashes must contain 4 to 64 hexadecimal characters.
 When `commit` and `shallow` are both set, ozon initializes a repository, adds the specified repo as `origin`, performs a shallow fetch of the commit, and checks out `FETCH_HEAD`.
@@ -235,16 +235,16 @@ local step = ozon.library{
 _Fields marked with * are mandatory_
 Takes in a table with the following fields:
 
-    - `name`*: Name of the step, string
-    - `serialize`: If the step should run serialized, bool, defaults to false
-    - `sources`*: Source files, string table
-    - `includes`: Include folders, string table
-    - `optimize`: [optimization](#optimization), defaults to `ozon.Debug`
-    - `toolchain`: Toolchain to use (for example `x86_64-elf-gcc`), string, defaults to "cc"
-    - `libs`: Libraries to link, string table
-    - `lib_includes`: Directories where the compiler can find the libraries, string table
-    - `raw_flags`: Raw flags for the compiler, string table
-    - `linkage`*: [linkage](#linkage)
+- `name`*: Name of the step, string
+- `serialize`: If the step should run serialized, bool, defaults to false
+- `sources`*: Source files, string table
+- `includes`: Include folders, string table
+- `optimize`: [optimization](#optimization), defaults to `ozon.Debug`
+- `toolchain`: Toolchain to use (for example `x86_64-elf-gcc`), string, defaults to "cc"
+- `libs`: Libraries to link, string table
+- `lib_includes`: Directories where the compiler can find the libraries, string table
+- `raw_flags`: Raw flags for the compiler, string table
+- `linkage`*: [linkage](#linkage)
 
 and returns a step that compiles all of the sources and creates a library with the specified linkage.
 
@@ -264,8 +264,8 @@ local step = ozon.lua{
 _Fields marked with * are mandatory_
 Takes in a table with the following fields:
 
-    - `name`*: Name of the step, string
-    - `serialize`: If the step should run serialized, bool, defaults to false
-    - `func`*: The Lua function the step will call, function
+- `name`*: Name of the step, string
+- `serialize`: If the step should run serialized, bool, defaults to false
+- `func`*: The Lua function the step will call, function
 
 and returns a step whose runner is a Lua function.
